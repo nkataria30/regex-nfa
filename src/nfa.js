@@ -236,22 +236,26 @@ function epsilonClosure(states, transitions) {
  * Returns an array of transition objects [{from, to, label}, ...] or null if rejected.
  */
 function findAcceptingPath(nfa, input) {
-  const stack = [{ state: nfa.start, charIdx: 0, path: [] }];
+  // Use a queue (BFS) instead of stack (DFS) so we always find a path
+  // if one exists. The visited key includes path length to avoid cutting
+  // off longer-but-valid ε-paths.
+  const queue = [{ state: nfa.start, charIdx: 0, path: [] }];
   const visited = new Set();
 
-  while (stack.length) {
-    const { state, charIdx, path } = stack.pop();
-    const key = `${state}:${charIdx}`;
+  while (queue.length) {
+    const { state, charIdx, path } = queue.shift();  // BFS: shift not pop
+
+    const key = `${state}:${charIdx}:${path.length}`;
     if (visited.has(key)) continue;
     visited.add(key);
 
-    // All input consumed and reached accept state → success
+    // All input consumed and we're at accept state → success
     if (charIdx === input.length && state === nfa.accept) return path;
 
     // ε-transitions (don't advance charIdx)
     for (const t of nfa.transitions) {
       if (t.from === state && t.label === 'ε') {
-        stack.push({ state: t.to, charIdx, path: [...path, t] });
+        queue.push({ state: t.to, charIdx, path: [...path, t] });
       }
     }
 
@@ -260,12 +264,12 @@ function findAcceptingPath(nfa, input) {
       const ch = input[charIdx];
       for (const t of nfa.transitions) {
         if (t.from === state && t.label === ch) {
-          stack.push({ state: t.to, charIdx: charIdx + 1, path: [...path, t] });
+          queue.push({ state: t.to, charIdx: charIdx + 1, path: [...path, t] });
         }
       }
     }
   }
-  return null; // rejected
+  return null;
 }
 
 // ═══════════════════════════════════════════════════
