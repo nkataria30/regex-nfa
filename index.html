@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regex → ε-NFA | Thompson's Construction</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg:       #0a0e1a;
+    --surface:  #111827;
+    --surface2: #1a2236;
+    --border:   #2a3550;
+    --accent:   #5b8af7;
+    --accent2:  #7c5bff;
+    --green:    #38d9a9;
+    --orange:   #ff9f43;
+    --red:      #ff6b6b;
+    --text:     #e8eaf0;
+    --muted:    #8892a4;
+    --eps:      #a78bfa;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 1.2rem 2rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: var(--surface);
+  }
+  header h1 {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--accent), var(--eps));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    color: var(--muted);
+  }
+
+  /* ── Two-column layout ── */
+  .app {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .section {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-title {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.8rem;
+  }
+
+  /* Regex input */
+  .regex-input-wrap { position: relative; }
+  .regex-input {
+    width: 100%;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 600;
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .regex-input:focus { border-color: var(--accent); }
+  .regex-input.error { border-color: var(--red); }
+
+  .error-msg {
+    font-size: 0.72rem;
+    color: var(--red);
+    margin-top: 0.4rem;
+    min-height: 1rem;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Quick-example buttons */
+  .examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.8rem;
+  }
+  .ex-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 3px 10px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .ex-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Construction steps list */
+  .steps-list { display: flex; flex-direction: column; gap: 4px; }
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border: 1px solid transparent;
+  }
+  .step-item:hover  { background: var(--surface2); }
+  .step-item.active { background: var(--surface2); border-color: var(--accent); }
+  .step-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--border);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+  .step-item.active .step-num { background: var(--accent); color: #fff; }
+  .step-label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .step-item.active .step-label { color: var(--text); }
+  .step-op {
+    margin-left: auto;
+    font-size: 0.65rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--eps);
+  }
+
+  /* Legend */
+  .legend { display: flex; flex-direction: column; gap: 8px; }
+  .legend-row { display: flex; align-items: center; gap: 10px; font-size: 0.78rem; color: var(--muted); }
+  .l-circle {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 2px solid;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.55rem;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Transition table */
+  #transition-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.72rem;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  #transition-table th,
+  #transition-table td {
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  #transition-table th { background: var(--surface2); color: var(--muted); }
+  #transition-table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  #transition-table td:first-child { color: var(--accent); }
+
+  /* ── Canvas area ── */
+  .canvas-area {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+  }
+  .canvas-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0.8rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .toolbar-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    flex: 1;
+  }
+  .ctrl-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 12px;
+    font-size: 0.72rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .ctrl-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  #nfa-svg {
+    flex: 1;
+    width: 100%;
+    min-height: 400px;
+  }
+
+  /* Info bar at bottom of canvas */
+  .info-bar {
+    padding: 0.7rem 1.5rem;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 40px;
+  }
+  .info-bar span { color: var(--text); }
+
+  /* Test-string input */
+  .test-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .test-input {
+    flex: 1;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .test-input:focus { border-color: var(--green); }
+  .run-btn {
+    background: var(--accent2);
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 0.78rem;
+    color: #fff;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    transition: opacity 0.15s;
+  }
+  .run-btn:hover { opacity: 0.85; }
+  .test-result {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 5px;
+    display: none;
+  }
+  .test-result.accept {
+    background: rgba(56,217,169,0.12);
+    border: 1px solid var(--green);
+    color: var(--green);
+    display: block;
+  }
+  .test-result.reject {
+    background: rgba(255,107,107,0.1);
+    border: 1px solid var(--red);
+    color: var(--red);
+    display: block;
+  }
+
+  /* Responsive: stack sidebar on small screens */
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border); max-height: 50vh; }
+  }
+
+  /* NFA state hover */
+  .nfa-state { cursor: pointer; }
+  .nfa-state circle { transition: r 0.2s; }
+  .nfa-state:hover circle { filter: brightness(1.3); }
+  .nfa-edge line, .nfa-edge path { transition: stroke-width 0.2s; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ε-NFA Constructor</h1>
+  <span class="tag">Thompson's Construction</span>
+  <span class="tag">Theory of Computation</span>
+</header>
+
+<div class="app">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+
+    <!-- Regex input -->
+    <div class="section">
+      <div class="section-title">Regular Expression</div>
+      <div class="regex-input-wrap">
+        <input class="regex-input" id="regex-input" type="text"
+               value="(a|b)*abb" spellcheck="false" autocomplete="off"
+               placeholder="e.g. (a|b)*abb">
+      </div>
+      <div class="error-msg" id="error-msg"></div>
+      <div class="examples">
+        <span class="section-title" style="margin:0;align-self:center">Examples:</span>
+        <button class="ex-btn" onclick="setExpr('a*b')">a*b</button>
+        <button class="ex-btn" onclick="setExpr('(a|b)*abb')">(a|b)*abb</button>
+        <button class="ex-btn" onclick="setExpr('a(b|c)*')">a(b|c)*</button>
+        <button class="ex-btn" onclick="setExpr('ab|cd')">ab|cd</button>
+        <button class="ex-btn" onclick="setExpr('(ab)*')">(ab)*</button>
+        <button class="ex-btn" onclick="setExpr('a+')">a+</button>
+        <button class="ex-btn" onclick="setExpr('a?b')">a?b</button>
+      </div>
+    </div>
+
+    <!-- String acceptance test -->
+    <div class="section">
+      <div class="section-title">Test String Acceptance</div>
+      <div class="test-row">
+        <input class="test-input" id="test-input" type="text"
+               placeholder="e.g. abb" autocomplete="off">
+        <button class="run-btn" onclick="runTest()">Run</button>
+      </div>
+      <div class="test-result" id="test-result"></div>
+    </div>
+
+    <!-- Step-by-step construction -->
+    <div class="section">
+      <div class="section-title">Construction Steps</div>
+      <div class="steps-list" id="steps-list"></div>
+    </div>
+
+    <!-- Legend -->
+    <div class="section">
+      <div class="section-title">Legend</div>
+      <div class="legend">
+        <div class="legend-row">
+          <div class="l-circle" style="border-color:#5b8af7;color:#5b8af7">q</div>
+          Normal state
+        </div>
+        <div class="legend-row">
+          <div class="l-circle" style="border-color:#38d9a9;color:#38d9a9;font-size:0.45rem">start</div>
+          Start state (arrow from left)
+        </div>
+        <div class="legend-row">
+          <div class="l-circle" style="border-color:#ff9f43;color:#ff9f43">◎</div>
+          Accept state (double circle)
+        </div>
+        <div class="legend-row">
+          <div class="l-circle" style="border-color:#a78bfa;color:#a78bfa">ε</div>
+          ε-transition (dashed arrow)
+        </div>
+      </div>
+    </div>
+
+    <!-- Transition table -->
+    <div class="section" id="table-section">
+      <div class="section-title">Transition Table</div>
+      <div style="overflow-x:auto">
+        <table id="transition-table"></table>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── Main canvas ── -->
+  <main class="canvas-area">
+    <div class="canvas-toolbar">
+      <span class="toolbar-label" id="step-desc">Full ε-NFA</span>
+      <button class="ctrl-btn" onclick="zoomIn()">+ Zoom</button>
+      <button class="ctrl-btn" onclick="zoomOut()">− Zoom</button>
+      <button class="ctrl-btn" onclick="resetZoom()">Reset</button>
+      <button class="ctrl-btn" onclick="toggleLayout()">⟳ Layout</button>
+    </div>
+
+    <svg id="nfa-svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#5b8af7"/>
+        </marker>
+        <marker id="arrowhead-eps" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#a78bfa"/>
+        </marker>
+        <marker id="arrowhead-start" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#38d9a9"/>
+        </marker>
+      </defs>
+      <g id="svg-root"></g>
+    </svg>
+
+    <div class="info-bar" id="info-bar">
+      Hover over a state or transition to inspect it.
+    </div>
+  </main>
+
+</div>
+
+<!-- Logic split across two files -->
+<script src="src/nfa.js"></script>
+<script src="src/ui.js"></script>
+
+</body>
+</html>
