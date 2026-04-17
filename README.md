@@ -1,3 +1,7 @@
+#Submitted By :
+Name : Nency Kataria
+Roll No : 2024UCS1583
+
 # ε-NFA Constructor — Thompson's Construction Visualizer
 
 An interactive browser-based tool that converts a regular expression into an ε-NFA (epsilon Non-deterministic Finite Automaton) using **Thompson's Construction**, and visually displays the result. When you test a string, the exact accepting path through the automaton is highlighted in green on the diagram.
