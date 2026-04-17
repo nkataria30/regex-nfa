@@ -1,6 +1,6 @@
 # Submitted By :
-Name : Nency Kataria
-Roll No : 2024UCS1583
+Name : Nency Kataria ,
+ Roll No : 2024UCS1583
 
 # ε-NFA Constructor — Thompson's Construction Visualizer
 
